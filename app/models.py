@@ -85,3 +85,12 @@ class IngestionResult(BaseModel):
 
     records: list[LetterRecord] = Field(default_factory=list)
     review_queue: list[ReviewQueueItem] = Field(default_factory=list)
+
+
+class ValidationErrorItem(BaseModel):
+    """Single validation rule violation for errors.csv."""
+
+    ref_no: str
+    field: str
+    rule: str
+    problem: str

@@ -8,6 +8,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from app.ingest import ingest_sources
+from app.validation import ValidationEngine
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -57,9 +58,17 @@ def main(argv: list[str] | None = None) -> int:
         review_queue_path=out_dir / "review_queue.json",
     )
 
+    engine = ValidationEngine.from_banks_file(Path("sample_data/banks.json"))
+    valid_records, errors = engine.validate_batch(
+        result.records,
+        errors_csv_path=out_dir / "errors.csv",
+    )
+
     print(f"Ingested records : {len(result.records)}")
+    print(f"Valid records    : {len(valid_records)}")
+    print(f"Validation errors: {len(errors)} (see {out_dir / 'errors.csv'})")
     print(f"Sent to review   : {len(result.review_queue)}")
-    for rec in result.records:
+    for rec in valid_records:
         print(f"  - {rec.ref_no} | {rec.letter_type} | {rec.recipient_name} ({rec.language})")
     return 0
 

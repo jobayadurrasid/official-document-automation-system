@@ -42,6 +42,7 @@ official-document-automation-system/
 │   ├── main.py              # FastAPI app and endpoints (/health)
 │   ├── models.py            # Request & letter models (Pydantic)
 │   ├── ingest.py            # JSON, CSV, and .eml ingestion + LLM/rule-based extraction
+│   ├── validation.py        # Extensible data/class-driven validation rules engine
 │   ├── services.py          # Template context, rendering, PDF generation & signing
 │   ├── utils.py             # Helper functions (Bangla normalization, date parsing, formatting)
 │   └── db.py                # SQLite storage
@@ -100,3 +101,4 @@ Then open `http://127.0.0.1:8000/docs` (or `GET /health` -> `{"status": "ok"}`).
 ## Finished
 
 - Question 1: Multi-source ingestion (`letters.json`, `letters.csv`, `requests/*.eml`) with per-`letter_type` Pydantic models, LLM + rule-based fallback extraction, confidence/source tracking, Bangla digit/month/relative-date normalization, and `output/review_queue.json` routing.
+- Question 2: Extensible validation rules engine (`app/validation.py`) with pluggable `@register_rule` classes checking required fields, calendar dates, date order, `ref_no` format/uniqueness, bank account/routing/name rules, and 30-day duplicate recipient checks, reporting all violations per record to `output/errors.csv`.

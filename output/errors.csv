@@ -1,0 +1,11 @@
+ref_no,field,rule,problem
+INVALID-REF-01,ref_no,ref_no_format,ref_no 'INVALID-REF-01' does not match YASS/HR/YYYY/NNNN
+YASS/HR/2026/1001,ref_no,ref_no_unique,Duplicate ref_no 'YASS/HR/2026/1001'
+YASS/HR/2026/9003,end_date,date_order,end_date (2025-05-01) is before joining_date (2026-06-01)
+YASS/HR/2026/9004,issue_date,valid_dates,Invalid calendar date '2026-02-30' (expected YYYY-MM-DD)
+YASS/HR/2026/9005,bank.account_number,bank_account_number,Account number '12345' must be 10 to 17 digits
+YASS/HR/2026/9006,bank.routing_number,bank_routing_number,Routing number '999261116' prefix does not match '060' for BRAC Bank PLC
+YASS/HR/2026/9007,bank.account_name,bank_account_name_match,account_name 'Completely Different Name' does not match recipient_name 'Broken User Seven'
+YASS/HR/2026/9008,recipient_name,duplicate_recipient_30d,Duplicate experience_certificate for 'Md. Tanvir Hasan' within 30 days (previous: 2026-12-05)
+YASS/HR/2026/0201,recipient_name,duplicate_recipient_30d,Duplicate experience_certificate for 'Md. Tanvir Hasan' within 30 days (previous: 2026-12-05)
+YASS/HR/2026/0203,bank.account_name,bank_account_name_match,account_name 'Shariful Islam' does not match recipient_name 'শরিফুল ইসলাম'
