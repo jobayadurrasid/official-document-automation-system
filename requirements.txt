@@ -1,0 +1,7 @@
+# Base dependencies (updated incrementally per task)
+pydantic>=2.7
+python-dotenv>=1.0
+
+# Web API
+fastapi>=0.115
+uvicorn[standard]>=0.30
