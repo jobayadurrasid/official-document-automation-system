@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
 from dotenv import load_dotenv
 
+from app import settings
+from app.imaging import clean_signature
 from app.ingest import ingest_sources
+from app.models import ReviewQueueItem
 from app.services import render_letter_pdf_bytes
+from app.signatories import load_signatories, select_signatories
 from app.validation import ValidationEngine
 
 
@@ -52,6 +57,14 @@ def main(argv: list[str] | None = None) -> int:
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    sig_scan = Path("sample_data/signature_scan.jpg")
+    if sig_scan.exists():
+        clean_signature(
+            sig_scan,
+            cache_dir=out_dir / ".cache",
+            comparison_path=out_dir / "signature_cleanup.png",
+        )
+
     resolved_inputs = [_resolve_input_path(item) for item in args.input]
 
     result = ingest_sources(
@@ -65,19 +78,37 @@ def main(argv: list[str] | None = None) -> int:
         errors_csv_path=out_dir / "errors.csv",
     )
 
-    print(f"Ingested records : {len(result.records)}")
-    print(f"Valid records    : {len(valid_records)}")
-    print(f"Validation errors: {len(errors)} (see {out_dir / 'errors.csv'})")
-    print(f"Sent to review   : {len(result.review_queue)}")
-
+    signatories = load_signatories(settings.SIGNATORIES_PATH)
+    review_items = list(result.review_queue)
     generated = 0
+
     for rec in valid_records:
-        pdf_bytes, pages = render_letter_pdf_bytes(rec)
+        selection = select_signatories(rec, signatories)
+        if selection is None:
+            review_items.append(
+                ReviewQueueItem(
+                    source_file=rec.source or rec.ref_no,
+                    reason=f"No valid signatory or dual-signature pair available for {rec.ref_no}",
+                    raw_text=rec.model_dump_json(),
+                )
+            )
+            continue
+
+        pdf_bytes, pages = render_letter_pdf_bytes(rec, signatory_selection=selection)
         out_pdf = out_dir / f"{rec.ref_no.replace('/', '_')}.pdf"
         out_pdf.write_bytes(pdf_bytes)
         generated += 1
         print(f"  - Generated {out_pdf} ({pages} page(s))")
 
+    (out_dir / "review_queue.json").write_text(
+        json.dumps([item.model_dump() for item in review_items], indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    print(f"Ingested records : {len(result.records)}")
+    print(f"Valid records    : {len(valid_records)}")
+    print(f"Validation errors: {len(errors)} (see {out_dir / 'errors.csv'})")
+    print(f"Sent to review   : {len(review_items)}")
     print(f"Generated PDFs   : {generated}")
     return 0
 

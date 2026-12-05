@@ -1,29 +1,29 @@
-"""Builds the template context, renders the Word template, and converts to PDF."""
+"""Core letter rendering, letterhead body-area detection, and PDF conversion services."""
 
 from __future__ import annotations
 
 import io
 import os
+import re
 import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 import pymupdf
 from docx.shared import Mm
-from docxtpl import DocxTemplate
+from docxtpl import DocxTemplate, InlineImage
 from pypdf import PdfReader, PdfWriter
 
+from app import settings
+from app.imaging import place_seal_with_collision_check
 from app.models import LetterRecord
+from app.signatories import SignatorySelection
 from app.utils import format_letter_date, format_money, mask_account_number
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-TEMPLATES_DIR = BASE_DIR / "templates"
-OUTPUT_DIR = BASE_DIR / "output"
-LETTERHEAD_FIRST = TEMPLATES_DIR / "letterhead_first.pdf"
-LETTERHEAD_NEXT = TEMPLATES_DIR / "letterhead_next.pdf"
 PT_TO_MM = 25.4 / 72.0
 
 
@@ -40,7 +40,7 @@ class BodyBounds:
 
 def detect_body_area(
     letterhead_pdf: Path,
-    safety_margin_mm: float = 5.0,
+    safety_margin_mm: float = settings.LETTERHEAD_SAFETY_MARGIN_MM,
 ) -> BodyBounds:
     """Detect empty body area between header and footer artwork in a vector letterhead PDF."""
     with pymupdf.open(letterhead_pdf) as doc:
@@ -79,8 +79,8 @@ def detect_body_area(
 
 def apply_vector_letterhead(
     content_pdf_bytes: bytes,
-    first_letterhead: Path = LETTERHEAD_FIRST,
-    next_letterhead: Path = LETTERHEAD_NEXT,
+    first_letterhead: Path = settings.LETTERHEAD_FIRST,
+    next_letterhead: Path = settings.LETTERHEAD_NEXT,
 ) -> bytes:
     """Overlay rendered content pages onto vector letterhead PDFs (page 1 vs page 2+)."""
     content_reader = PdfReader(io.BytesIO(content_pdf_bytes))
@@ -97,12 +97,15 @@ def apply_vector_letterhead(
     return out_buf.getvalue()
 
 
+def _format_slash_date(iso_date: str) -> str:
+    return date.fromisoformat(iso_date.strip()).strftime("%d/%m/%Y")
+
+
 def build_context(
     record: LetterRecord,
     *,
     is_multipage: bool = False,
-    signatory_name: str = "Mohammad Rasel",
-    signatory_title: str = "Senior Community Services Coordinator",
+    signatory_selection: SignatorySelection | None = None,
     closing_paragraph: str = "",
 ) -> dict[str, Any]:
     """Build the docxtpl template context from a LetterRecord."""
@@ -116,12 +119,29 @@ def build_context(
         "department": record.department,
         "employment_type": record.employment_type,
         "formatted_issue_date": format_letter_date(record.issue_date, lang),
+        "formatted_issue_date_slash": _format_slash_date(record.issue_date),
         "formatted_joining_date": format_letter_date(record.joining_date, lang),
         "bank": record.bank.model_dump(),
         "masked_account_number": mask_account_number(record.bank.account_number),
         "is_multipage": is_multipage,
-        "signatory_name": signatory_name,
-        "signatory_title": signatory_title,
+        "is_dual_signature": bool(signatory_selection and signatory_selection.is_dual),
+        "signatory_1_name": signatory_selection.primary.name if signatory_selection else "Mohammad Rasel",
+        "signatory_1_title": (
+            signatory_selection.primary.title
+            if signatory_selection
+            else "Senior Community Services Coordinator"
+        ),
+        "acting_for_line": signatory_selection.primary.acting_for_line if signatory_selection else "",
+        "signatory_2_name": (
+            signatory_selection.approver.name
+            if signatory_selection and signatory_selection.approver
+            else ""
+        ),
+        "signatory_2_title": (
+            signatory_selection.approver.title
+            if signatory_selection and signatory_selection.approver
+            else ""
+        ),
         "closing_paragraph": closing_paragraph,
     }
     if hasattr(record, "end_date") and getattr(record, "end_date"):
@@ -136,12 +156,31 @@ def render_document(
     context: dict[str, Any],
     out_docx_path: Path | None = None,
     margins_mm: dict[str, float] | None = None,
+    signatory_selection: SignatorySelection | None = None,
 ) -> Path:
     """Fill the Word template (.docx) and save it. Returns the saved .docx path."""
-    template_path = TEMPLATES_DIR / f"{record.letter_type}_{record.language}.docx"
+    template_path = settings.TEMPLATES_DIR / f"{record.letter_type}_{record.language}.docx"
     doc = DocxTemplate(str(template_path))
 
-    doc.render(context)
+    render_ctx = dict(context)
+    if signatory_selection is not None:
+        sig_w = (
+            settings.DUAL_SIGNATURE_WIDTH_MM
+            if signatory_selection.is_dual
+            else settings.SIGNATURE_WIDTH_MM
+        )
+        render_ctx["sig_image_1"] = InlineImage(
+            doc, str(signatory_selection.primary.signature_path), width=Mm(sig_w)
+        )
+        if signatory_selection.approver is not None:
+            render_ctx["sig_image_2"] = InlineImage(
+                doc, str(signatory_selection.approver.signature_path), width=Mm(sig_w)
+            )
+    else:
+        render_ctx.setdefault("sig_image_1", "")
+        render_ctx.setdefault("sig_image_2", "")
+
+    doc.render(render_ctx)
 
     if margins_mm:
         section = doc.docx.sections[0]
@@ -155,9 +194,9 @@ def render_document(
             section.right_margin = Mm(margins_mm["margin_right_mm"])
 
     if out_docx_path is None:
-        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        settings.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
         safe_ref = record.ref_no.replace("/", "_")
-        out_docx_path = OUTPUT_DIR / f"{safe_ref}.docx"
+        out_docx_path = settings.OUTPUT_DIR / f"{safe_ref}.docx"
     else:
         out_docx_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -170,7 +209,6 @@ def convert_to_pdf(docx_path: Path) -> Path | None:
     soffice = shutil.which("soffice") or shutil.which("libreoffice")
     if not soffice:
         return None
-    # Use a per-process user profile dir so parallel workers never contend on LibreOffice's lock
     profile_dir = Path(tempfile.gettempdir()) / f"lo_profile_{os.getpid()}"
     subprocess.run(
         [
@@ -191,8 +229,6 @@ def convert_to_pdf(docx_path: Path) -> Path | None:
 
 
 def _count_pdf_pages(pdf_bytes: bytes) -> int:
-    """Count PDF pages without external dependencies."""
-    import re
     matches = re.findall(rb"/Type\s*/Page\b", pdf_bytes)
     return max(1, len(matches))
 
@@ -201,28 +237,36 @@ def render_letter_pdf_bytes(
     record: LetterRecord,
     *,
     apply_letterhead: bool = True,
-    first_letterhead: Path = LETTERHEAD_FIRST,
-    next_letterhead: Path = LETTERHEAD_NEXT,
+    first_letterhead: Path = settings.LETTERHEAD_FIRST,
+    next_letterhead: Path = settings.LETTERHEAD_NEXT,
+    signatory_selection: SignatorySelection | None = None,
+    apply_seal: bool = True,
     **context_kwargs: Any,
 ) -> tuple[bytes, int]:
-    """Render a LetterRecord via docxtpl + LibreOffice, detect body bounds, and overlay vector letterhead."""
+    """Render a LetterRecord via docxtpl + LibreOffice, overlay vector letterhead, and place seal."""
     margins_mm = context_kwargs.pop("margins_mm", None)
     if margins_mm is None and apply_letterhead and first_letterhead.exists() and next_letterhead.exists():
-        first_bounds = detect_body_area(first_letterhead, safety_margin_mm=5.0)
-        next_bounds = detect_body_area(next_letterhead, safety_margin_mm=5.0)
+        first_bounds = detect_body_area(first_letterhead, safety_margin_mm=settings.LETTERHEAD_SAFETY_MARGIN_MM)
+        next_bounds = detect_body_area(next_letterhead, safety_margin_mm=settings.LETTERHEAD_SAFETY_MARGIN_MM)
         margins_mm = {
             "margin_top_mm": max(first_bounds.top_margin_mm, next_bounds.top_margin_mm),
             "margin_bottom_mm": max(first_bounds.bottom_margin_mm, next_bounds.bottom_margin_mm),
-            "margin_left_mm": 18.0,
-            "margin_right_mm": 18.0,
+            "margin_left_mm": settings.DEFAULT_MARGIN_LEFT_MM,
+            "margin_right_mm": settings.DEFAULT_MARGIN_RIGHT_MM,
         }
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
         docx_path = tmp_dir / "letter.docx"
 
-        ctx = build_context(record, is_multipage=False, **context_kwargs)
-        render_document(record, ctx, out_docx_path=docx_path, margins_mm=margins_mm)
+        ctx = build_context(record, is_multipage=False, signatory_selection=signatory_selection, **context_kwargs)
+        render_document(
+            record,
+            ctx,
+            out_docx_path=docx_path,
+            margins_mm=margins_mm,
+            signatory_selection=signatory_selection,
+        )
         pdf_path = convert_to_pdf(docx_path)
         if pdf_path is None:
             raise RuntimeError("LibreOffice (soffice) is required to convert .docx to PDF")
@@ -230,8 +274,14 @@ def render_letter_pdf_bytes(
         page_count = _count_pdf_pages(pdf_bytes)
 
         if page_count > 1:
-            ctx_multi = build_context(record, is_multipage=True, **context_kwargs)
-            render_document(record, ctx_multi, out_docx_path=docx_path, margins_mm=margins_mm)
+            ctx_multi = build_context(record, is_multipage=True, signatory_selection=signatory_selection, **context_kwargs)
+            render_document(
+                record,
+                ctx_multi,
+                out_docx_path=docx_path,
+                margins_mm=margins_mm,
+                signatory_selection=signatory_selection,
+            )
             pdf_path = convert_to_pdf(docx_path)
             assert pdf_path is not None
             pdf_bytes = pdf_path.read_bytes()
@@ -239,5 +289,15 @@ def render_letter_pdf_bytes(
 
         if apply_letterhead and first_letterhead.exists() and next_letterhead.exists():
             pdf_bytes = apply_vector_letterhead(pdf_bytes, first_letterhead, next_letterhead)
+
+        if apply_seal and settings.SEAL_PATH.exists():
+            approving_name = (
+                signatory_selection.approving_signatory.name
+                if signatory_selection is not None
+                else ctx["signatory_1_name"]
+            )
+            pdf_bytes, _ = place_seal_with_collision_check(
+                pdf_bytes, record.ref_no, approving_name, settings.SEAL_PATH
+            )
 
         return pdf_bytes, page_count

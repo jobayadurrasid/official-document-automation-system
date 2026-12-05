@@ -29,7 +29,7 @@ pip install -r requirements.txt
 | Language | Python 3.11+ | Runtime |
 | Data Modeling | Pydantic | Per-`letter_type` schemas and validation |
 | Web API | FastAPI, Uvicorn | REST API server and ASGI runner |
-| Image Processing | Pillow | Sample asset generation, signature cleanup, and seal placement |
+| Image Processing | Pillow, NumPy | Sample asset generation, signature cleanup, and seal placement |
 | Templating & PDF | `docxtpl`, `python-docx`, LibreOffice | Bilingual `.docx` templates and HarfBuzz/Pango PDF conversion |
 | PDF Layout & Merge | `pymupdf`, `pypdf` | Automatic letterhead body-area detection and vector PDF overlay |
 
@@ -45,7 +45,10 @@ official-document-automation-system/
 │   ├── models.py            # Request & letter models (Pydantic)
 │   ├── ingest.py            # JSON, CSV, and .eml ingestion + LLM/rule-based extraction
 │   ├── validation.py        # Extensible data/class-driven validation rules engine
-│   ├── services.py          # Template context, rendering, PDF generation & signing
+│   ├── settings.py          # Centralized layout, signature, seal, and path settings
+│   ├── imaging.py           # Signature cleanup, caching, and seal collision placement
+│   ├── signatories.py       # Signatory rules and dual-approval selection
+│   ├── services.py          # Template context, rendering, letterhead & PDF conversion
 │   ├── utils.py             # Helper functions (Bangla normalization, date parsing, formatting)
 │   └── db.py                # SQLite storage
 ├── templates/               # Bilingual letter templates
@@ -106,3 +109,5 @@ Then open `http://127.0.0.1:8000/docs` (or `GET /health` -> `{"status": "ok"}`).
 - Question 2: Extensible validation rules engine (`app/validation.py`) with pluggable `@register_rule` classes checking required fields, calendar dates, date order, `ref_no` format/uniqueness, bank account/routing/name rules, and 30-day duplicate recipient checks, reporting all violations per record to `output/errors.csv`.
 - Question 3: Bilingual English & Bangla `docxtpl` templates (`templates/*.docx`) converted to PDF via LibreOffice (`soffice`, HarfBuzz Bangla shaping), localized dates/currency, masked salary bank box, and multi-page `Page X of Y` footers + `Ref: ..., continued` headers.
 - Question 4: Automatic vector letterhead body-area detection (`detect_body_area` with 5 mm safety margin) and vector PDF overlay (`apply_vector_letterhead`) using `letterhead_first.pdf` on page 1 and `letterhead_next.pdf` on subsequent pages.
+- Question 5: Scanned signature cleanup (`clean_signature` + `save_signature_comparison`) removing uneven paper/shadow/JPEG noise, recoloring ink to dark blue-black, tight-cropping to transparent PNG with mtime-based caching, and saving `output/signature_cleanup.png`.
+- Question 6: Automatic signatory selection (`select_signatories` with acting-for and >50,000 BDT dual-signature/review routing), `DD/MM/YYYY` date placement, deterministic `ref_no` seal rotation (`-12°` to `+12°`, 88% opacity), text-collision auto-adjustment, and centralized `app/settings.py`.
