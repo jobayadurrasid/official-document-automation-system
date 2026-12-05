@@ -19,6 +19,7 @@ python-docx>=1.1
 # Vector letterhead inspection & PDF merging
 pymupdf>=1.24
 pypdf>=4.2
+reportlab>=4.2
 
 # Verification QR & PAdES digital signing
 qrcode[pil]>=7.4

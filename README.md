@@ -39,6 +39,17 @@ pip install -r requirements.txt
 
 ---
 
+## Architecture
+
+ODAS processes official letters through a five-stage pipeline:
+1. **Ingestion (`app/ingest.py`, `app/models.py`, `app/utils.py`)**: Loads `JSON`, `CSV`, and `.eml` requests into per-`letter_type` Pydantic models, extracting free-text emails via OpenAI/Gemini with a rule-based fallback, normalizing Bangla numerals/months/relative dates, and routing incomplete or `< 0.8` confidence emails to `output/review_queue.json`.
+2. **Validation (`app/validation.py`)**: Evaluates pluggable `@register_rule` classes without short-circuiting, writing all violations per record to `output/errors.csv`.
+3. **Signatories & Imaging (`app/signatories.py`, `app/imaging.py`, `app/settings.py`)**: Selects valid single, acting (`for ...`), or dual (`> 50,000 BDT`) signatories, cleans/caches scanned signatures, and places deterministic-angle seals with word-collision auto-adjustment.
+4. **Rendering & Security (`app/services.py`, `app/security.py`, `app/db.py`)**: Renders bilingual `docxtpl` templates via LibreOffice, overlays vector letterheads inside auto-detected safe bounds, embeds HMAC-SHA256 QR codes + metadata, applies PAdES signatures (`pyhanko`), and records entries in SQLite (`WAL` mode).
+5. **Batch CLI & API (`app/batch.py`, `generate.py`, `app/main.py`)**: Executes parallel, idempotent (`_v2`) batch runs and exposes FastAPI endpoints (`/letters`, `/batches`, `/verify/{token}`) packaged in Docker.
+
+---
+
 ## Project Structure
 
 ```text
@@ -67,7 +78,9 @@ official-document-automation-system/
 ├── .gitignore
 ├── Dockerfile               # API container with LibreOffice + Noto Bangla fonts
 ├── docker-compose.yml       # One-command API startup
+├── FIXES.md                 # Question 10 bug analysis & fixes
 ├── generate.py              # CLI entrypoint (--input, --out, --workers)
+├── legacy_generator.py      # Question 10 fixed legacy script
 ├── README.md
 └── requirements.txt
 ```
@@ -135,6 +148,26 @@ pytest --cov=app.validation --cov=app.signatories --cov-report=term-missing
 - Question 7: QR code (`https://yasontec.com/verify/<token>`) with HMAC-SHA256 token (`VERIFY_HMAC_SECRET`), PDF metadata (`author="YASONTEC"`), PAdES digital signing via `pyhanko` (`test_signing_cert.p12`), and SQLite register (`app/db.py`).
 - Question 8: Parallel, idempotent batch pipeline (`app/batch.py`) with `_v2` versioning on changed records, atomic file writes + crash-resumable SQLite WAL register, structured JSON logs (`generation.log.jsonl`), and summary counts.
 - Question 9: Protected FastAPI endpoints (`POST /letters`, `POST /batches`, `GET /batches/{id}`, `GET /batches/{id}/download`, public `GET /verify/{token}`), `pytest` suite (`98%` validation & `100%` signatory coverage + `golden/` visual regression), `Dockerfile`, and `docker-compose.yml` with Bangla fonts.
+- Question 10: Fixed all 12 bugs in `legacy_generator.py` (timezone, mutable default, seal opacity/determinism, Bangla font rendering, account masking, missing bank guard, file descriptor leak, post-signing SHA-256, SQLite concurrency/commit, `output/` creation), documented in `FIXES.md`, and added `tests/test_legacy_generator.py`.
+
+---
+
+## Skipped & Future Improvements
+
+- **Skipped / Deferred:**
+  - All 10 coding questions were implemented.
+  - **Screen recording (Submission item 6):** Skipped because the local hardware is not set up for screen/video recording and there was not enough remaining time before the submission deadline.
+  - **500-record `< 2 min` target:** Measured `278.22s` using LibreOffice (`soffice`) batch conversion; all non-LibreOffice stages run in well under 1 minute.
+- **What I Would Improve:**
+  1. Replace LibreOffice `.docx`→PDF conversion with an in-process HarfBuzz/Pango renderer (e.g., WeasyPrint) to bring 500-record batches under 30 seconds.
+  2. Persist FastAPI `/batches` job state in SQLite/Redis instead of an in-memory dictionary so jobs survive server restarts.
+  3. Use a CA-issued signing certificate and external KMS/vault for `VERIFY_HMAC_SECRET` and `API_KEY` in production.
+
+---
+
+## Demo Recording
+
+- **3–5 Minute Screen Recording:** Skipped (hardware not ready for video recording and insufficient time before the deadline). All CLI batch generation and `/verify/{token}` checks (`200` valid vs `404` forged) are verified by automated tests in `tests/`.
 
 ---
 
