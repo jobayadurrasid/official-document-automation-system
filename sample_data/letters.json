@@ -1,0 +1,40 @@
+[
+  {
+    "ref_no": "YASS/HR/2026/0147",
+    "letter_type": "experience_certificate",
+    "issue_date": "2026-12-05",
+    "recipient_name": "Md. Tanvir Hasan",
+    "designation": "Community Services Support Assistant",
+    "department": "Community Services",
+    "joining_date": "2025-03-01",
+    "end_date": "2026-11-30",
+    "employment_type": "Part-time",
+    "bank": {
+      "bank_name": "Sample Commercial Bank PLC",
+      "branch": "Dhanmondi Branch, Dhaka",
+      "account_name": "Md. Tanvir Hasan",
+      "account_number": "0000123456789",
+      "routing_number": "000261234"
+    },
+    "signatory_id": "SIG-01"
+  },
+  {
+    "ref_no": "YASS/HR/2026/0148",
+    "letter_type": "offer_letter",
+    "issue_date": "2026-12-05",
+    "recipient_name": "Nusrat Jahan Mim",
+    "designation": "Python Backend Developer",
+    "department": "Technology",
+    "joining_date": "2026-12-15",
+    "monthly_salary_bdt": 25000,
+    "employment_type": "Full-time, remote",
+    "bank": {
+      "bank_name": "Sample Bank Limited",
+      "branch": "Uttara Branch, Dhaka",
+      "account_name": "Nusrat Jahan Mim",
+      "account_number": "0000987654321",
+      "routing_number": "000264567"
+    },
+    "signatory_id": "SIG-01"
+  }
+]

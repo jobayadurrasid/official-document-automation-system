@@ -1,0 +1,21 @@
+{
+  "SIG-01": {
+    "name": "Mohammad Rasel",
+    "title": "Senior Community Services Coordinator",
+    "signature": "signature_scan.jpg",
+    "allowed_letter_types": ["experience_certificate", "offer_letter", "noc"],
+    "max_salary_bdt": 50000,
+    "valid_from": "2026-01-01",
+    "valid_to": "2027-12-31"
+  },
+  "SIG-02": {
+    "name": "Pritom Kumar Pramanik",
+    "title": "Community Services Officer",
+    "signature": "signature_sig02.png",
+    "allowed_letter_types": ["experience_certificate", "noc"],
+    "max_salary_bdt": 0,
+    "valid_from": "2026-06-01",
+    "valid_to": "2026-12-31",
+    "acting_for": "SIG-01"
+  }
+}

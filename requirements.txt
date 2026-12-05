@@ -5,3 +5,6 @@ python-dotenv>=1.0
 # Web API
 fastapi>=0.115
 uvicorn[standard]>=0.30
+
+# Image processing
+pillow>=10.3

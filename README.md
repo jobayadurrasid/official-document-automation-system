@@ -29,6 +29,7 @@ pip install -r requirements.txt
 | Language | Python 3.11+ | Runtime |
 | Data Modeling | Pydantic | Per-`letter_type` schemas and validation |
 | Web API | FastAPI, Uvicorn | REST API server and ASGI runner |
+| Image Processing | Pillow | Sample asset generation, signature cleanup, and seal placement |
 
 ---
 
@@ -65,5 +66,18 @@ uvicorn app.main:app --reload
 ```
 
 Then open `http://127.0.0.1:8000/docs` (or `GET /health` -> `{"status": "ok"}`).
+
+---
+
+## Sample Files
+
+- `templates/letterhead_first.pdf` & `templates/letterhead_next.pdf`: Vector A4 PDF letterheads (large header on page 1, slim header on subsequent pages).
+- `sample_data/letters.json` & `sample_data/signatories.json`: Provided sample records and signatory definitions.
+- `sample_data/banks.json`: Dummy bank name to 3-digit routing prefix mapping.
+- `sample_data/letters.csv`: 50 synthetic letter records (42 valid including English & Bangla entries, plus 8 intentionally broken rows for validation testing).
+- `requests/`: 5 `.eml` free-text request emails (English, Bangla, mixed, and 1 intentionally ambiguous email for the review queue).
+- `sample_data/signature_scan.jpg`: Simulated phone-photo signature on off-white paper with uneven lighting, shadow, and JPEG noise.
+- `sample_data/signature_sig02.png` & `sample_data/seal.png`: Transparent PNGs for the second signatory and round organization seal.
+- `sample_data/test_signing_cert.p12`: Self-signed PKCS#12 test certificate (password: `testpass`).
 
 ---
