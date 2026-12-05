@@ -41,8 +41,9 @@ official-document-automation-system/
 │   ├── __init__.py
 │   ├── main.py              # FastAPI app and endpoints (/health)
 │   ├── models.py            # Request & letter models (Pydantic)
+│   ├── ingest.py            # JSON, CSV, and .eml ingestion + LLM/rule-based extraction
 │   ├── services.py          # Template context, rendering, PDF generation & signing
-│   ├── utils.py             # Helper functions (formatting, normalization, file names)
+│   ├── utils.py             # Helper functions (Bangla normalization, date parsing, formatting)
 │   └── db.py                # SQLite storage
 ├── templates/               # Bilingual letter templates
 ├── sample_data/             # Sample JSON/CSV inputs, assets & test certificate
@@ -50,7 +51,9 @@ official-document-automation-system/
 ├── golden/                  # Reference images for visual regression tests
 ├── output/                  # Generated PDFs, logs, errors.csv & register
 ├── tests/                   # Automated tests
+├── .env.example             # Sample environment variables
 ├── .gitignore
+├── generate.py              # CLI entrypoint (--input, --out, --workers)
 ├── README.md
 └── requirements.txt
 ```
@@ -58,6 +61,18 @@ official-document-automation-system/
 ---
 
 ## Usage
+
+### Run the CLI
+
+```powershell
+python generate.py --input sample_data/letters.json sample_data/letters.csv requests/ --out output/
+```
+
+Or test a single file:
+
+```powershell
+python generate.py --input requests/req_01_experience_en.eml --out output/
+```
 
 ### Run the FastAPI Server
 
@@ -81,3 +96,7 @@ Then open `http://127.0.0.1:8000/docs` (or `GET /health` -> `{"status": "ok"}`).
 - `sample_data/test_signing_cert.p12`: Self-signed PKCS#12 test certificate (password: `testpass`).
 
 ---
+
+## Finished
+
+- Question 1: Multi-source ingestion (`letters.json`, `letters.csv`, `requests/*.eml`) with per-`letter_type` Pydantic models, LLM + rule-based fallback extraction, confidence/source tracking, Bangla digit/month/relative-date normalization, and `output/review_queue.json` routing.
