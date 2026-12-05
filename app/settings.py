@@ -39,7 +39,7 @@ SEAL_SIZE_MM = 32.0
 SEAL_ANGLE_MIN_DEG = -12.0
 SEAL_ANGLE_MAX_DEG = 12.0
 SEAL_OPACITY = 0.88  # 85% to 90%
-SEAL_OFFSET_X_MM = 22.0
+SEAL_OFFSET_X_MM = 34.0
 SEAL_OFFSET_Y_MM = -18.0
 
 # Candidate shift offsets (dx_mm, dy_mm) if seal collides with printed text

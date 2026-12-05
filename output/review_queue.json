@@ -30,5 +30,13 @@
       }
     },
     "raw_text": "Subject: Letter needed urgently\n\nHi,\n\nCan we please issue a letter for Karim? He joined sometime earlier this year and needs it for his visa/travel.\nI don't have his bank account number or exact joining date right now. Will send later.\n\nThanks"
+  },
+  {
+    "source_file": "/home/j08a/Desktop/letter-gen/sample_data/letters.csv",
+    "reason": "No valid signatory or dual-signature pair available for YASS/HR/2026/1010",
+    "missing_fields": [],
+    "low_confidence_fields": [],
+    "extracted_fields": {},
+    "raw_text": "{\"ref_no\":\"YASS/HR/2026/1010\",\"letter_type\":\"offer_letter\",\"issue_date\":\"2026-12-05\",\"recipient_name\":\"Ashraful Alam\",\"designation\":\"HR Executive\",\"department\":\"Human Resources\",\"joining_date\":\"2025-02-11\",\"employment_type\":\"Full-time\",\"language\":\"bn\",\"bank\":{\"bank_name\":\"Dutch-Bangla Bank PLC\",\"branch\":\"Mirpur Branch, Dhaka\",\"account_name\":\"Ashraful Alam\",\"account_number\":\"090100001370\",\"routing_number\":\"090260010\"},\"signatory_id\":\"SIG-01\",\"source\":\"/home/j08a/Desktop/letter-gen/sample_data/letters.csv\",\"monthly_salary_bdt\":65000}"
   }
 ]

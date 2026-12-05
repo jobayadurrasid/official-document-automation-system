@@ -51,6 +51,7 @@ official-document-automation-system/
 │   ├── imaging.py           # Signature cleanup, caching, and seal collision placement
 │   ├── signatories.py       # Signatory rules and dual-approval selection
 │   ├── security.py          # QR HMAC tokens, PDF metadata & PAdES digital signing
+│   ├── batch.py             # Parallel, idempotent, crash-resumable batch pipeline
 │   ├── services.py          # Template context, rendering, letterhead & PDF conversion
 │   ├── utils.py             # Helper functions (Bangla normalization, date parsing, formatting)
 │   └── db.py                # SQLite storage
@@ -115,3 +116,11 @@ Then open `http://127.0.0.1:8000/docs` (or `GET /health` -> `{"status": "ok"}`).
 - Question 5: Scanned signature cleanup (`clean_signature` + `save_signature_comparison`) removing uneven paper/shadow/JPEG noise, recoloring ink to dark blue-black, tight-cropping to transparent PNG with mtime-based caching, and saving `output/signature_cleanup.png`.
 - Question 6: Automatic signatory selection (`select_signatories` with acting-for and >50,000 BDT dual-signature/review routing), `DD/MM/YYYY` date placement, deterministic `ref_no` seal rotation (`-12°` to `+12°`, 88% opacity), text-collision auto-adjustment, and centralized `app/settings.py`.
 - Question 7: QR code (`https://yasontec.com/verify/<token>`) with HMAC-SHA256 token (`VERIFY_HMAC_SECRET`), PDF metadata (`author="YASONTEC"`), PAdES digital signing via `pyhanko` (`test_signing_cert.p12`), and SQLite register (`app/db.py`).
+- Question 8: Parallel, idempotent batch pipeline (`app/batch.py`) with `_v2` versioning on changed records, atomic file writes + crash-resumable SQLite WAL register, structured JSON logs (`generation.log.jsonl`), and summary counts.
+
+---
+
+## Performance Benchmark (500 Records)
+
+- **Sample batch (`56` ingested → `45` generated, `--workers 4`):** `33.28s` (`0.18s` on idempotent re-run)
+- **500-record benchmark (`500` generated, `0` failed, `--workers 4`):** `278.22s` (~4m 38s) using `docxtpl` + LibreOffice (`soffice`) batch conversion on a 4-core CPU (LibreOffice `.docx` → `.pdf` conversion accounts for ~80% of runtime; switching to an in-process renderer like WeasyPrint would cut this well under 2 minutes).

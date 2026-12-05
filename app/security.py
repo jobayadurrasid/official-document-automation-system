@@ -106,17 +106,27 @@ def embed_qr_and_metadata(
         return doc.tobytes()
 
 
+def load_pades_signer(
+    cert_path: Path = settings.CERT_PATH,
+    cert_password: str | None = None,
+) -> signers.SimpleSigner:
+    """Load PKCS#12 signer once for reuse across a batch."""
+    pw = cert_password if cert_password is not None else os.getenv("SIGNING_CERT_PASSWORD", "testpass")
+    return signers.SimpleSigner.load_pkcs12(
+        pfx_file=str(cert_path),
+        passphrase=pw.encode("utf-8"),
+    )
+
+
 def sign_pdf_pades(
     pdf_bytes: bytes,
     cert_path: Path = settings.CERT_PATH,
     cert_password: str | None = None,
+    signer: signers.SimpleSigner | None = None,
 ) -> bytes:
     """Digitally sign PDF bytes with a PKCS#12 certificate using PAdES."""
-    pw = cert_password if cert_password is not None else os.getenv("SIGNING_CERT_PASSWORD", "testpass")
-    signer = signers.SimpleSigner.load_pkcs12(
-        pfx_file=str(cert_path),
-        passphrase=pw.encode("utf-8"),
-    )
+    if signer is None:
+        signer = load_pades_signer(cert_path=cert_path, cert_password=cert_password)
 
     in_buf = io.BytesIO(pdf_bytes)
     writer = IncrementalPdfFileWriter(in_buf)
