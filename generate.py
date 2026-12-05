@@ -8,6 +8,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from app.ingest import ingest_sources
+from app.services import render_letter_pdf_bytes
 from app.validation import ValidationEngine
 
 
@@ -68,8 +69,16 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Valid records    : {len(valid_records)}")
     print(f"Validation errors: {len(errors)} (see {out_dir / 'errors.csv'})")
     print(f"Sent to review   : {len(result.review_queue)}")
+
+    generated = 0
     for rec in valid_records:
-        print(f"  - {rec.ref_no} | {rec.letter_type} | {rec.recipient_name} ({rec.language})")
+        pdf_bytes, pages = render_letter_pdf_bytes(rec)
+        out_pdf = out_dir / f"{rec.ref_no.replace('/', '_')}.pdf"
+        out_pdf.write_bytes(pdf_bytes)
+        generated += 1
+        print(f"  - Generated {out_pdf} ({pages} page(s))")
+
+    print(f"Generated PDFs   : {generated}")
     return 0
 
 

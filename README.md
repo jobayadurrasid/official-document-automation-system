@@ -30,6 +30,8 @@ pip install -r requirements.txt
 | Data Modeling | Pydantic | Per-`letter_type` schemas and validation |
 | Web API | FastAPI, Uvicorn | REST API server and ASGI runner |
 | Image Processing | Pillow | Sample asset generation, signature cleanup, and seal placement |
+| Templating & PDF | `docxtpl`, `python-docx`, LibreOffice | Bilingual `.docx` templates and HarfBuzz/Pango PDF conversion |
+| PDF Layout & Merge | `pymupdf`, `pypdf` | Automatic letterhead body-area detection and vector PDF overlay |
 
 ---
 
@@ -102,3 +104,5 @@ Then open `http://127.0.0.1:8000/docs` (or `GET /health` -> `{"status": "ok"}`).
 
 - Question 1: Multi-source ingestion (`letters.json`, `letters.csv`, `requests/*.eml`) with per-`letter_type` Pydantic models, LLM + rule-based fallback extraction, confidence/source tracking, Bangla digit/month/relative-date normalization, and `output/review_queue.json` routing.
 - Question 2: Extensible validation rules engine (`app/validation.py`) with pluggable `@register_rule` classes checking required fields, calendar dates, date order, `ref_no` format/uniqueness, bank account/routing/name rules, and 30-day duplicate recipient checks, reporting all violations per record to `output/errors.csv`.
+- Question 3: Bilingual English & Bangla `docxtpl` templates (`templates/*.docx`) converted to PDF via LibreOffice (`soffice`, HarfBuzz Bangla shaping), localized dates/currency, masked salary bank box, and multi-page `Page X of Y` footers + `Ref: ..., continued` headers.
+- Question 4: Automatic vector letterhead body-area detection (`detect_body_area` with 5 mm safety margin) and vector PDF overlay (`apply_vector_letterhead`) using `letterhead_first.pdf` on page 1 and `letterhead_next.pdf` on subsequent pages.

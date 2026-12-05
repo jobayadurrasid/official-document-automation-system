@@ -8,6 +8,7 @@ import unicodedata
 from datetime import date, timedelta
 
 BANGLA_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
+ASCII_TO_BANGLA_DIGITS = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
 
 BANGLA_MONTHS: dict[str, int] = {
     "জানুয়ারি": 1,
@@ -144,3 +145,35 @@ def parse_flexible_date(text: str, reference_date: date | None = None) -> str | 
                 return None
 
     return None
+
+
+def to_bangla_digits(text: str | int | float) -> str:
+    """Convert ASCII digits (0-9) to Bangla numerals (০-৯)."""
+    return str(text).translate(ASCII_TO_BANGLA_DIGITS)
+
+
+def format_letter_date(iso_date: str, language: str = "en") -> str:
+    """Format YYYY-MM-DD as '5 December 2026' (en) or '৫ ডিসেম্বর ২০২৬' (bn)."""
+    dt = date.fromisoformat(iso_date.strip())
+    if language == "bn":
+        day_bn = to_bangla_digits(dt.day)
+        month_bn = list(BANGLA_MONTHS)[dt.month - 1]
+        year_bn = to_bangla_digits(dt.year)
+        return f"{day_bn} {month_bn} {year_bn}"
+    return f"{dt.day} {calendar.month_name[dt.month]} {dt.year}"
+
+
+def format_money(amount: int | float | str, language: str = "en") -> str:
+    """Format salary as 'BDT 25,000' (en) or '২৫,০০০ টাকা' (bn)."""
+    num = int(float(str(amount).replace(",", "").strip()))
+    formatted = f"{num:,}"
+    if language == "bn":
+        return f"{to_bangla_digits(formatted)} টাকা"
+    return f"BDT {formatted}"
+
+
+def mask_account_number(account_number: str) -> str:
+    """Mask bank account number keeping only the last 4 digits: 'XXXX XXXX 6789'."""
+    digits = account_number.strip()
+    last4 = digits[-4:] if len(digits) >= 4 else digits
+    return f"XXXX XXXX {last4}"

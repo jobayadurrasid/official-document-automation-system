@@ -61,6 +61,10 @@ benchmark_out/
 *.db-wal
 *.db-shm
 
+# LibreOffice lock files
+.~*
+*.~*
+
 # IDE & OS
 .vscode/
 .idea/
