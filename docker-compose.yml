@@ -1,0 +1,13 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - API_KEY=${API_KEY:-dev-api-key}
+      - VERIFY_HMAC_SECRET=${VERIFY_HMAC_SECRET:-dev-verify-hmac-secret}
+      - SIGNING_CERT_PASSWORD=${SIGNING_CERT_PASSWORD:-testpass}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+    volumes:
+      - ./output:/app/output

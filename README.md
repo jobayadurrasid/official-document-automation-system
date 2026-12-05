@@ -34,6 +34,8 @@ pip install -r requirements.txt
 | PDF Layout & Merge | `pymupdf`, `pypdf` | Automatic letterhead body-area detection and vector PDF overlay |
 | Security & Signing | `qrcode`, `pyhanko` | Verification QR codes and PAdES PDF digital signatures |
 | Database / Register | SQLite (`sqlite3`) | Idempotent document register and verification lookup |
+| Testing | `pytest`, `pytest-cov` | Unit, API, visual regression, and coverage reporting |
+| Containerization | Docker, Docker Compose | One-command API deployment with Bangla fonts |
 
 ---
 
@@ -63,6 +65,8 @@ official-document-automation-system/
 ├── tests/                   # Automated tests
 ├── .env.example             # Sample environment variables
 ├── .gitignore
+├── Dockerfile               # API container with LibreOffice + Noto Bangla fonts
+├── docker-compose.yml       # One-command API startup
 ├── generate.py              # CLI entrypoint (--input, --out, --workers)
 ├── README.md
 └── requirements.txt
@@ -92,6 +96,18 @@ uvicorn app.main:app --reload
 
 Then open `http://127.0.0.1:8000/docs` (or `GET /health` -> `{"status": "ok"}`).
 
+### Run with Docker
+
+```powershell
+docker compose up --build
+```
+
+### Run Tests & Coverage
+
+```powershell
+pytest --cov=app.validation --cov=app.signatories --cov-report=term-missing
+```
+
 ---
 
 ## Sample Files
@@ -104,6 +120,7 @@ Then open `http://127.0.0.1:8000/docs` (or `GET /health` -> `{"status": "ok"}`).
 - `sample_data/signature_scan.jpg`: Simulated phone-photo signature on off-white paper with uneven lighting, shadow, and JPEG noise.
 - `sample_data/signature_sig02.png` & `sample_data/seal.png`: Transparent PNGs for the second signatory and round organization seal.
 - `sample_data/test_signing_cert.p12`: Self-signed PKCS#12 test certificate (password: `testpass`).
+- `golden/`: Reference PNG renders (`YASS_HR_2026_0147_p1.png`, `YASS_HR_2026_0148_p1.png`) for visual regression tests.
 
 ---
 
@@ -117,6 +134,7 @@ Then open `http://127.0.0.1:8000/docs` (or `GET /health` -> `{"status": "ok"}`).
 - Question 6: Automatic signatory selection (`select_signatories` with acting-for and >50,000 BDT dual-signature/review routing), `DD/MM/YYYY` date placement, deterministic `ref_no` seal rotation (`-12°` to `+12°`, 88% opacity), text-collision auto-adjustment, and centralized `app/settings.py`.
 - Question 7: QR code (`https://yasontec.com/verify/<token>`) with HMAC-SHA256 token (`VERIFY_HMAC_SECRET`), PDF metadata (`author="YASONTEC"`), PAdES digital signing via `pyhanko` (`test_signing_cert.p12`), and SQLite register (`app/db.py`).
 - Question 8: Parallel, idempotent batch pipeline (`app/batch.py`) with `_v2` versioning on changed records, atomic file writes + crash-resumable SQLite WAL register, structured JSON logs (`generation.log.jsonl`), and summary counts.
+- Question 9: Protected FastAPI endpoints (`POST /letters`, `POST /batches`, `GET /batches/{id}`, `GET /batches/{id}/download`, public `GET /verify/{token}`), `pytest` suite (`98%` validation & `100%` signatory coverage + `golden/` visual regression), `Dockerfile`, and `docker-compose.yml` with Bangla fonts.
 
 ---
 
