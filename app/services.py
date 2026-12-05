@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import os
 import re
@@ -21,6 +22,11 @@ from pypdf import PdfReader, PdfWriter
 from app import settings
 from app.imaging import place_seal_with_collision_check
 from app.models import LetterRecord
+from app.security import (
+    compute_verification_token,
+    embed_qr_and_metadata,
+    sign_pdf_pades,
+)
 from app.signatories import SignatorySelection
 from app.utils import format_letter_date, format_money, mask_account_number
 
@@ -301,3 +307,47 @@ def render_letter_pdf_bytes(
             )
 
         return pdf_bytes, page_count
+
+
+def generate_signed_letter(
+    record: LetterRecord,
+    *,
+    signatory_selection: SignatorySelection | None = None,
+    apply_letterhead: bool = True,
+    apply_seal: bool = True,
+    apply_pades: bool = True,
+    cert_path: Path = settings.CERT_PATH,
+    **context_kwargs: Any,
+) -> tuple[bytes, int, str, str]:
+    """Render, letterhead-merge, seal, embed QR + metadata, and PAdES-sign a letter.
+
+    Returns (signed_pdf_bytes, page_count, token, final_sha256).
+    """
+    pdf_bytes, page_count = render_letter_pdf_bytes(
+        record,
+        apply_letterhead=apply_letterhead,
+        signatory_selection=signatory_selection,
+        apply_seal=apply_seal,
+        **context_kwargs,
+    )
+    content_hash = hashlib.sha256(pdf_bytes).hexdigest()
+    token = compute_verification_token(record.ref_no, content_hash)
+
+    bottom_mm = 26.0
+    if apply_letterhead and settings.LETTERHEAD_FIRST.exists():
+        bottom_mm = detect_body_area(
+            settings.LETTERHEAD_FIRST, safety_margin_mm=settings.LETTERHEAD_SAFETY_MARGIN_MM
+        ).bottom_margin_mm
+
+    pdf_bytes = embed_qr_and_metadata(
+        pdf_bytes,
+        record,
+        token,
+        bottom_margin_mm=bottom_mm,
+    )
+
+    if apply_pades and cert_path.exists():
+        pdf_bytes = sign_pdf_pades(pdf_bytes, cert_path=cert_path)
+
+    final_sha256 = hashlib.sha256(pdf_bytes).hexdigest()
+    return pdf_bytes, page_count, token, final_sha256

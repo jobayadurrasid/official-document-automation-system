@@ -9,10 +9,11 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from app import settings
+from app.db import insert_register_entry
 from app.imaging import clean_signature
 from app.ingest import ingest_sources
 from app.models import ReviewQueueItem
-from app.services import render_letter_pdf_bytes
+from app.services import generate_signed_letter
 from app.signatories import load_signatories, select_signatories
 from app.validation import ValidationEngine
 
@@ -94,9 +95,27 @@ def main(argv: list[str] | None = None) -> int:
             )
             continue
 
-        pdf_bytes, pages = render_letter_pdf_bytes(rec, signatory_selection=selection)
-        out_pdf = out_dir / f"{rec.ref_no.replace('/', '_')}.pdf"
+        pdf_bytes, pages, token, sha256 = generate_signed_letter(
+            rec, signatory_selection=selection
+        )
+        file_name = f"{rec.ref_no.replace('/', '_')}.pdf"
+        out_pdf = out_dir / file_name
         out_pdf.write_bytes(pdf_bytes)
+
+        sig_names = selection.primary.name
+        if selection.approver is not None:
+            sig_names = f"{sig_names}, {selection.approver.name}"
+        insert_register_entry(
+            ref_no=rec.ref_no,
+            recipient=rec.recipient_name,
+            letter_type=rec.letter_type,
+            language=rec.language,
+            signatories=sig_names,
+            file_name=file_name,
+            sha256=sha256,
+            token=token,
+            db_path=out_dir / "register.db",
+        )
         generated += 1
         print(f"  - Generated {out_pdf} ({pages} page(s))")
 

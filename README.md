@@ -32,6 +32,8 @@ pip install -r requirements.txt
 | Image Processing | Pillow, NumPy | Sample asset generation, signature cleanup, and seal placement |
 | Templating & PDF | `docxtpl`, `python-docx`, LibreOffice | Bilingual `.docx` templates and HarfBuzz/Pango PDF conversion |
 | PDF Layout & Merge | `pymupdf`, `pypdf` | Automatic letterhead body-area detection and vector PDF overlay |
+| Security & Signing | `qrcode`, `pyhanko` | Verification QR codes and PAdES PDF digital signatures |
+| Database / Register | SQLite (`sqlite3`) | Idempotent document register and verification lookup |
 
 ---
 
@@ -48,6 +50,7 @@ official-document-automation-system/
 │   ├── settings.py          # Centralized layout, signature, seal, and path settings
 │   ├── imaging.py           # Signature cleanup, caching, and seal collision placement
 │   ├── signatories.py       # Signatory rules and dual-approval selection
+│   ├── security.py          # QR HMAC tokens, PDF metadata & PAdES digital signing
 │   ├── services.py          # Template context, rendering, letterhead & PDF conversion
 │   ├── utils.py             # Helper functions (Bangla normalization, date parsing, formatting)
 │   └── db.py                # SQLite storage
@@ -111,3 +114,4 @@ Then open `http://127.0.0.1:8000/docs` (or `GET /health` -> `{"status": "ok"}`).
 - Question 4: Automatic vector letterhead body-area detection (`detect_body_area` with 5 mm safety margin) and vector PDF overlay (`apply_vector_letterhead`) using `letterhead_first.pdf` on page 1 and `letterhead_next.pdf` on subsequent pages.
 - Question 5: Scanned signature cleanup (`clean_signature` + `save_signature_comparison`) removing uneven paper/shadow/JPEG noise, recoloring ink to dark blue-black, tight-cropping to transparent PNG with mtime-based caching, and saving `output/signature_cleanup.png`.
 - Question 6: Automatic signatory selection (`select_signatories` with acting-for and >50,000 BDT dual-signature/review routing), `DD/MM/YYYY` date placement, deterministic `ref_no` seal rotation (`-12°` to `+12°`, 88% opacity), text-collision auto-adjustment, and centralized `app/settings.py`.
+- Question 7: QR code (`https://yasontec.com/verify/<token>`) with HMAC-SHA256 token (`VERIFY_HMAC_SECRET`), PDF metadata (`author="YASONTEC"`), PAdES digital signing via `pyhanko` (`test_signing_cert.p12`), and SQLite register (`app/db.py`).

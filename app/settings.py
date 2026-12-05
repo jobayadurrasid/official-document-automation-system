@@ -17,6 +17,9 @@ SIGNATORIES_PATH = SAMPLE_DATA_DIR / "signatories.json"
 BANKS_PATH = SAMPLE_DATA_DIR / "banks.json"
 SEAL_PATH = SAMPLE_DATA_DIR / "seal.png"
 CERT_PATH = SAMPLE_DATA_DIR / "test_signing_cert.p12"
+REGISTER_DB_PATH = OUTPUT_DIR / "register.db"
+VERIFY_BASE_URL = "https://yasontec.com/verify"
+QR_SIZE_MM = 22.0
 
 # Page & margin settings (mm)
 LETTERHEAD_SAFETY_MARGIN_MM = 5.0
